@@ -15,7 +15,11 @@ declare global {
         userId: string;
         sessionId: string;
         activeOrganizationId: string | null;
+        email: string;
       };
+      /** Audit events queued by handlers; persisted by the auditWriter on a
+       *  successful response. See middlewares/audit.middleware.ts. */
+      auditEvents?: import("../modules/audit/audit.types").AuditEventInput[];
       membership?: {
         organizationId: string;
         userId: string;

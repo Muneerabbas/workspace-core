@@ -3,6 +3,8 @@ import type { Request, Response } from "express";
 import * as organizationService from "./organization.service";
 import { UnauthorizedError, ForbiddenError } from "../../common/errors";
 import type { ActorContext } from "./organization.types";
+import { record } from "../audit/audit.recorder";
+import { AuditAction, EntityType } from "../audit/audit.constants";
 
 /**
  * organization.controller.ts — HTTP adapter only. Reads validated input and the
@@ -31,6 +33,13 @@ function actorFrom(req: Request): ActorContext {
 export async function createOrganization(req: Request, res: Response) {
   if (!req.auth) throw new UnauthorizedError();
   const organization = await organizationService.createOrganization(req.body, req.auth.userId);
+  record(req, {
+    action: AuditAction.ORGANIZATION_CREATED,
+    entityType: EntityType.ORGANIZATION,
+    entityId: organization.id,
+    organizationId: organization.id, // this route has no req.membership yet
+    metadata: { name: organization.name, slug: organization.slug },
+  });
   res.status(201).json({ success: true, data: { organization } });
 }
 
@@ -66,5 +75,11 @@ export async function changeRole(req: Request, res: Response) {
     param(req, "userId"),
     req.body
   );
+  record(req, {
+    action: AuditAction.ROLE_CHANGED,
+    entityType: EntityType.MEMBERSHIP,
+    entityId: member.userId, // organizationId defaults from req.membership
+    metadata: { targetUserId: member.userId, newRole: member.role },
+  });
   res.status(200).json({ success: true, data: { member } });
 }

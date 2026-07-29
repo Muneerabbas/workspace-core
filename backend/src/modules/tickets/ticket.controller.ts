@@ -4,6 +4,8 @@ import * as ticketService from "./ticket.service";
 import { listTicketsQuerySchema } from "./ticket.validation";
 import { ForbiddenError } from "../../common/errors";
 import type { ActorContext } from "../organizations/organization.types";
+import { record } from "../audit/audit.recorder";
+import { AuditAction, EntityType } from "../audit/audit.constants";
 
 /**
  * ticket.controller.ts — HTTP adapter. Reads validated input + the
@@ -52,6 +54,12 @@ export async function update(req: Request, res: Response) {
     param(req, "ticketId"),
     req.body
   );
+  record(req, {
+    action: AuditAction.TICKET_UPDATED,
+    entityType: EntityType.TICKET,
+    entityId: ticket.id,
+    metadata: { changes: req.body },
+  });
   res.status(200).json({ success: true, data: { ticket } });
 }
 
@@ -68,6 +76,12 @@ export async function changeStatus(req: Request, res: Response) {
     param(req, "ticketId"),
     req.body.status
   );
+  record(req, {
+    action: AuditAction.TICKET_STATUS_CHANGED,
+    entityType: EntityType.TICKET,
+    entityId: ticket.id,
+    metadata: { status: ticket.status },
+  });
   res.status(200).json({ success: true, data: { ticket } });
 }
 
@@ -78,6 +92,12 @@ export async function assign(req: Request, res: Response) {
     param(req, "ticketId"),
     req.body.assigneeId
   );
+  record(req, {
+    action: AuditAction.TICKET_ASSIGNED,
+    entityType: EntityType.TICKET,
+    entityId: ticket.id,
+    metadata: { assigneeId: ticket.assignee?.id ?? null },
+  });
   res.status(200).json({ success: true, data: { ticket } });
 }
 

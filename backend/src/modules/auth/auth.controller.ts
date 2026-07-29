@@ -4,6 +4,8 @@ import * as authService from "./auth.service";
 import { env } from "../../config/env";
 import { UnauthorizedError } from "../../common/errors";
 import type { AuthTokens } from "./auth.types";
+import { record } from "../audit/audit.recorder";
+import { AuditAction, EntityType } from "../audit/audit.constants";
 
 /**
  * auth.controller.ts — the HTTP adapter. Its only job is to translate between
@@ -47,6 +49,15 @@ function clearRefreshCookie(res: Response) {
 export async function register(req: Request, res: Response) {
   const { user, tokens } = await authService.register(req.body, sessionContext(req));
   setRefreshCookie(res, tokens);
+  record(req, {
+    action: AuditAction.USER_LOGIN,
+    entityType: EntityType.USER,
+    entityId: user.id,
+    actorUserId: user.id,
+    actorEmail: user.email,
+    organizationId: null, // identity-level event
+    metadata: { method: "register" },
+  });
   res.status(201).json({ success: true, data: { user, accessToken: tokens.accessToken } });
 }
 
@@ -54,6 +65,15 @@ export async function register(req: Request, res: Response) {
 export async function login(req: Request, res: Response) {
   const { user, tokens } = await authService.login(req.body, sessionContext(req));
   setRefreshCookie(res, tokens);
+  record(req, {
+    action: AuditAction.USER_LOGIN,
+    entityType: EntityType.USER,
+    entityId: user.id,
+    actorUserId: user.id,
+    actorEmail: user.email,
+    organizationId: null, // identity-level event
+    metadata: { method: "password" },
+  });
   res.status(200).json({ success: true, data: { user, accessToken: tokens.accessToken } });
 }
 

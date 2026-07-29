@@ -50,10 +50,12 @@ export function createSession(data: {
   return prisma.session.create({ data });
 }
 
-/** Active = not revoked and not past its natural expiry. */
+/** Active = not revoked and not past its natural expiry. Includes the actor's
+ *  email so the authenticate middleware can put it on req.auth for audit. */
 export function findActiveSessionById(id: string) {
   return prisma.session.findFirst({
     where: { id, revokedAt: null, expiresAt: { gt: new Date() } },
+    include: { user: { select: { email: true } } },
   });
 }
 

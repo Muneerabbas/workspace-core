@@ -35,6 +35,7 @@ export const authenticate: RequestHandler = async (req, _res, next) => {
       userId: payload.sub,
       sessionId: payload.sid,
       activeOrganizationId: session.activeOrganizationId,
+      email: session.user.email,
     };
 
     next();

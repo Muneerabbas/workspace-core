@@ -6,6 +6,7 @@ import cookieParser from "cookie-parser";
 
 import routes from "./routes";
 import { errorHandler } from "./middlewares/error.middleware";
+import { auditWriter } from "./middlewares/audit.middleware";
 import { env } from "./config/env";
 
 /**
@@ -24,6 +25,9 @@ app.use(cookieParser());
 if (env.NODE_ENV !== "test") {
   app.use(morgan("dev"));
 }
+
+// Audit engine: sets up the per-request event buffer + writes on success.
+app.use(auditWriter);
 
 // Feature routes
 app.use("/api", routes);

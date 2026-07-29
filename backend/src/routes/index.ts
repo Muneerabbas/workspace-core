@@ -4,6 +4,7 @@ import authRoutes from "../modules/auth/auth.routes";
 import organizationRoutes from "../modules/organizations/organization.routes";
 import ticketRoutes from "../modules/tickets/ticket.routes";
 import prRoutes from "../modules/pull-requests/pr.routes";
+import auditRoutes from "../modules/audit/audit.routes";
 
 /**
  * Top-level router: a switchboard that mounts each feature module under its
@@ -19,5 +20,6 @@ router.use("/auth", authRoutes);
 router.use("/organizations", organizationRoutes);
 router.use("/organizations/:orgId/tickets", ticketRoutes);
 router.use("/organizations/:orgId/pull-requests", prRoutes);
+router.use("/organizations/:orgId/audit-logs", auditRoutes);
 
 export default router;

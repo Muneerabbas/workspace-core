@@ -4,6 +4,8 @@ import * as prService from "./pr.service";
 import { listPrQuerySchema } from "./pr.validation";
 import { ForbiddenError } from "../../common/errors";
 import type { ActorContext } from "../organizations/organization.types";
+import { record } from "../audit/audit.recorder";
+import { AuditAction, EntityType } from "../audit/audit.constants";
 
 /**
  * pr.controller.ts — HTTP adapter only. Reads validated input + req.membership,
@@ -69,18 +71,40 @@ export async function removeReviewer(req: Request, res: Response) {
 // POST /organizations/:orgId/pull-requests/:prId/approve
 export async function approve(req: Request, res: Response) {
   const pullRequest = await prService.approve(actorFrom(req), param(req, "prId"), req.body);
+  record(req, {
+    action: AuditAction.PR_REVIEWED,
+    entityType: EntityType.PULL_REQUEST,
+    entityId: pullRequest.id,
+    metadata: { decision: "approved", status: pullRequest.status, approvals: pullRequest.approvals },
+  });
   res.status(200).json({ success: true, data: { pullRequest } });
 }
 
 // POST /organizations/:orgId/pull-requests/:prId/reject
 export async function reject(req: Request, res: Response) {
   const pullRequest = await prService.reject(actorFrom(req), param(req, "prId"), req.body);
+  record(req, {
+    action: AuditAction.PR_REVIEWED,
+    entityType: EntityType.PULL_REQUEST,
+    entityId: pullRequest.id,
+    metadata: { decision: "rejected", status: pullRequest.status },
+  });
   res.status(200).json({ success: true, data: { pullRequest } });
 }
 
 // POST /organizations/:orgId/pull-requests/:prId/merge
 export async function merge(req: Request, res: Response) {
   const pullRequest = await prService.merge(actorFrom(req), param(req, "prId"));
+  record(req, {
+    action: AuditAction.PR_MERGED,
+    entityType: EntityType.PULL_REQUEST,
+    entityId: pullRequest.id,
+    metadata: {
+      approvals: pullRequest.approvals,
+      requiredApprovals: pullRequest.requiredApprovals,
+      version: pullRequest.currentVersion,
+    },
+  });
   res.status(200).json({ success: true, data: { pullRequest } });
 }
 

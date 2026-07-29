@@ -369,7 +369,7 @@ model PrComment {
 /// the app role INSERT/SELECT only (no UPDATE/DELETE) on this table.
 model AuditLog {
   id             String   @id @default(cuid())
-  organizationId String // which tenant the action belongs to
+  organizationId String? // tenant the action belongs to; NULL for identity-level events (e.g. login)
   actorUserId    String? // who did it (nullable so the log survives user removal)
   actorEmail     String // SNAPSHOT of the actor's email — self-contained for CSV export
   action         String // namespaced verb, e.g. "ticket.created", "pr.approved"
@@ -379,8 +379,8 @@ model AuditLog {
   ipAddress      String? // origin of the request, for forensics
   createdAt      DateTime @default(now())
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  actor        User?        @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  actor        User?         @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
 
   // The unified viewer filters by org, user, date range, and action type —
   // these composite indexes make each of those filters fast.
