@@ -1,3 +1,19 @@
+// =============================================================================
+// Unified Org Workspace — Prisma Schema
+// -----------------------------------------------------------------------------
+// Conventions used everywhere:
+//   • Primary keys are cuid() strings — collision-resistant, non-guessable
+//     (important for the BOLA test: IDs must not be enumerable).
+//   • Every tenant-owned row carries `organizationId` so the query-layer guard
+//     can filter by tenant uniformly. This is the structural defense for the
+//     "isolation is non-negotiable" requirement.
+//   • createdAt / updatedAt on mutable rows; AuditLog has createdAt only
+//     because it is APPEND-ONLY (no updates, no deletes — enforced with a
+//     restricted DB role/GRANTs at the Postgres level, not in Prisma).
+//   • onDelete is set explicitly wherever it matters instead of relying on
+//     Prisma defaults.
+// =============================================================================
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -8,21 +24,406 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
+// =============================================================================
+// ENUMS — closed sets of values, validated by the database itself.
+// =============================================================================
+
+/// Org-scoped roles assigned through a Membership. Platform Super Admin is NOT
+/// here: it is cross-org by nature and lives on User.isPlatformAdmin instead.
+enum RoleName {
+  ORG_ADMIN
+  SUPPORT_AGENT
+  REVIEWER
+  CROSS_ORG_GUEST
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+/// PR lifecycle from the spec: draft → in-review → approved/rejected → merged.
+enum PrStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  MERGED
+}
+
+/// One row per reviewer per PR; drives the "requires N approvals" rule.
+enum ReviewState {
+  PENDING
+  APPROVED
+  CHANGES_REQUESTED
+  REJECTED
+}
+
+/// Cross-org connection lifecycle: requested → accepted, revocable by either side.
+enum ConnectionStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+}
+
+/// A cross-org share always targets exactly one item, of one of these kinds.
+enum SharedResourceType {
+  TICKET
+  PULL_REQUEST
+}
+
+// =============================================================================
+// IDENTITY & TENANCY
+// =============================================================================
+
+/// The tenant boundary. Every piece of business data belongs to exactly one
+/// Organization, and the query layer scopes reads/writes by organizationId.
 model Organization {
   id        String   @id @default(cuid())
   name      String
+  slug      String   @unique // stable, URL-safe handle used for org switching
   createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  users User[]
+  // Owned data (all cascade-deleted with the org EXCEPT audit logs)
+  memberships  Membership[]
+  tickets      Ticket[]
+  comments     Comment[] // denormalized org link on ticket children
+  attachments  Attachment[] // denormalized org link on ticket children
+  pullRequests PullRequest[]
+  featureFlags FeatureFlag[]
+  auditLogs    AuditLog[]
+  sessions     Session[] // sessions whose active org context is this org
+
+  // Cross-org relationships (two links each → named relations required)
+  connectionsRequested OrgConnection[]  @relation("ConnRequester")
+  connectionsReceived  OrgConnection[]  @relation("ConnAddressee")
+  sharedOut            SharedResource[] @relation("ShareOwner")
+  sharedIn             SharedResource[] @relation("SharePartner")
 }
 
+/// A global human identity — the shared source of truth across both dashboards.
+/// A User exists once and joins many orgs through Memberships.
 model User {
+  id              String   @id @default(cuid())
+  name            String
+  email           String   @unique // login identifier; unique across the platform
+  password        String // bcrypt/argon2 HASH — never a plaintext password
+  isPlatformAdmin Boolean  @default(false) // the Platform Super Admin role
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  memberships          Membership[]
+  tickets              Ticket[] // tickets authored
+  comments             Comment[]
+  attachments          Attachment[] // files uploaded
+  pullRequests         PullRequest[] // PRs authored
+  reviews              PrReview[] // PRs this user reviews
+  prVersions           PrVersion[] // PR edits this user made
+  auditLogs            AuditLog[] // actions this user performed (nullable actor)
+  sessions             Session[]
+  connectionsRequested OrgConnection[] // cross-org connections this user opened
+  sharedResources      SharedResource[] // shares this user created
+}
+
+/// The catalog of assignable roles. A table (not just an enum) so each role can
+/// carry a human description and be referenced by FK from Membership.
+model Role {
+  id          String   @id @default(cuid())
+  name        RoleName @unique
+  description String?
+
+  memberships Membership[]
+}
+
+/// The JOIN between User and Organization — the many-to-many that also carries
+/// WHICH role the user holds in that org. A user has at most one membership row
+/// per org (composite unique).
+model Membership {
   id             String   @id @default(cuid())
-  name           String
-  email          String   @unique
-  password       String
+  userId         String
+  organizationId String
+  roleId         String
   createdAt      DateTime @default(now())
 
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  role         Role         @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, organizationId]) // one role per user per org
+  @@index([organizationId]) // "list members of this org"
+  @@index([roleId]) // "who are the reviewers?"
+}
+
+// =============================================================================
+// DASHBOARD 1 — SUPPORT HUB (tickets, comments, attachments)
+// =============================================================================
+
+model Ticket {
+  id             String         @id @default(cuid())
+  organizationId String // tenant owner — the isolation key
+  authorId       String
+  title          String
+  description    String?        @db.Text
+  status         TicketStatus   @default(OPEN)
+  priority       TicketPriority @default(MEDIUM)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  author          User             @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  comments        Comment[]
+  attachments     Attachment[]
+  sharedResources SharedResource[] // cross-org shares of this ticket
+
+  @@index([organizationId]) // every tenant-scoped query filters on this
+  @@index([authorId])
+  @@index([organizationId, status]) // "open tickets in my org"
+  @@index([organizationId, createdAt]) // recent-first listing per tenant
+}
+
+model Comment {
+  id             String   @id @default(cuid())
+  ticketId       String
+  authorId       String
+  organizationId String // DENORMALIZED from the ticket so the tenant guard can
+  // filter comments directly without a join
+  body           String   @db.Text
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  ticket       Ticket       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author       User         @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId]) // load a ticket's comment thread
+  @@index([organizationId])
+  @@index([authorId])
+}
+
+model Attachment {
+  id             String   @id @default(cuid())
+  ticketId       String
+  organizationId String // denormalized for the same tenant-scoping reason
+  uploadedById   String
+  fileName       String // original name shown to users
+  storageKey     String // opaque key/path in object storage (S3/Supabase Storage)
+  mimeType       String // enforce allowed types, choose the right viewer
+  sizeBytes      Int // enforce size limits, show file size
+  createdAt      DateTime @default(now())
+
+  ticket       Ticket       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  uploadedBy   User         @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@index([ticketId]) // list a ticket's files
+  @@index([organizationId])
+}
+
+// =============================================================================
+// DASHBOARD 2 — REVIEW & AUDIT CONSOLE (PRs, reviews, versions)
+// =============================================================================
+
+model PullRequest {
+  id                String    @id @default(cuid())
+  organizationId    String
+  authorId          String
+  title             String
+  description       String?   @db.Text
+  status            PrStatus  @default(DRAFT)
+  requiredApprovals Int       @default(1) // the configurable "requires N approvals" rule
+  currentVersion    Int       @default(1) // pointer to the latest PrVersion number
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  mergedAt          DateTime? // set once, when status becomes MERGED
+
+  organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  author          User             @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  reviews         PrReview[]
+  versions        PrVersion[]
+  sharedResources SharedResource[]
+
+  @@index([organizationId])
+  @@index([authorId])
+  @@index([organizationId, status]) // "PRs in-review in my org"
+  @@index([organizationId, createdAt])
+}
+
+/// One row per (PR, reviewer) holding that reviewer's CURRENT decision.
+/// Counting rows where state = APPROVED implements "requires N approvals".
+model PrReview {
+  id            String      @id @default(cuid())
+  pullRequestId String
+  reviewerId    String
+  state         ReviewState @default(PENDING)
+  comment       String?     @db.Text // note attached when requesting changes / rejecting
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  pullRequest PullRequest @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
+  reviewer    User        @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
+
+  @@unique([pullRequestId, reviewerId]) // a reviewer has one standing decision per PR
+  @@index([reviewerId]) // "PRs waiting on my review" (feeds the AI digest)
+  @@index([state])
+}
+
+/// An immutable snapshot created on every edit after review has started, so the
+/// UI can render a diff against the previous version.
+model PrVersion {
+  id            String   @id @default(cuid())
+  pullRequestId String
+  versionNumber Int // 1, 2, 3 … increasing per PR
+  title         String // snapshot of the title at this version
+  description   String?  @db.Text // snapshot of the body at this version
+  diff          String?  @db.Text // computed diff vs the previous version
+  createdById   String
+  createdAt     DateTime @default(now())
+
+  pullRequest PullRequest @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
+  createdBy   User        @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([pullRequestId, versionNumber]) // no duplicate version numbers per PR
+  @@index([pullRequestId])
+}
+
+// =============================================================================
+// UNIFIED AUDIT TRAIL (append-only, spans both dashboards)
+// =============================================================================
+
+/// Every mutation across both dashboards writes exactly one row here.
+/// APPEND-ONLY: no updatedAt, no deletes. Enforce at the DB level by granting
+/// the app role INSERT/SELECT only (no UPDATE/DELETE) on this table.
+model AuditLog {
+  id             String   @id @default(cuid())
+  organizationId String // which tenant the action belongs to
+  actorUserId    String? // who did it (nullable so the log survives user removal)
+  actorEmail     String // SNAPSHOT of the actor's email — self-contained for CSV export
+  action         String // namespaced verb, e.g. "ticket.created", "pr.approved"
+  entityType     String // "Ticket", "PullRequest", … (the filter dimension)
+  entityId       String // the affected row's id
+  metadata       Json? // before/after or extra context, structured
+  ipAddress      String? // origin of the request, for forensics
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  actor        User?        @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  // The unified viewer filters by org, user, date range, and action type —
+  // these composite indexes make each of those filters fast.
+  @@index([organizationId, createdAt]) // primary timeline per tenant
+  @@index([organizationId, action]) // filter by action type
+  @@index([organizationId, actorUserId]) // filter by user
+  @@index([entityType, entityId]) // "history of this one ticket/PR"
+}
+
+// =============================================================================
+// PER-TENANT CONFIGURATION
+// =============================================================================
+
+/// Per-organization feature flags. One row per (org, key).
+model FeatureFlag {
+  id             String   @id @default(cuid())
   organizationId String
-  organization   Organization @relation(fields: [organizationId], references: [id])
+  key            String // e.g. "ai_digest", "attachments"
+  enabled        Boolean  @default(false)
+  value          Json? // optional richer config beyond on/off
+  description    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, key]) // a flag key is unique within an org
+  @@index([organizationId])
+}
+
+// =============================================================================
+// SESSIONS (session sync, org switch, logout-everywhere, token revocation)
+// =============================================================================
+
+/// One row per active login. Refresh tokens are validated against this table,
+/// so revoking a row (or all rows for a user) implements token revocation and
+/// logout-everywhere. activeOrganizationId carries the org-switcher context.
+model Session {
+  id                   String    @id @default(cuid())
+  userId               String
+  activeOrganizationId String? // current org context; null until first switch
+  refreshTokenHash     String    @unique // HASH of the refresh token, never the token
+  userAgent            String?
+  ipAddress            String?
+  createdAt            DateTime  @default(now())
+  expiresAt            DateTime // natural expiry
+  revokedAt            DateTime? // set on logout / forced revocation; null = active
+
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activeOrg Organization? @relation(fields: [activeOrganizationId], references: [id], onDelete: SetNull)
+
+  @@index([userId]) // "revoke all sessions for this user" (logout-everywhere)
+  @@index([expiresAt]) // sweep expired sessions
+  @@index([revokedAt])
+}
+
+// =============================================================================
+// CROSS-ORG COLLABORATION (connections + explicit per-item shares)
+// =============================================================================
+
+/// A partnership between two organizations. Self-referential many-to-many on
+/// Organization: requester ↔ addressee, revocable by either side.
+model OrgConnection {
+  id             String           @id @default(cuid())
+  requesterOrgId String
+  addresseeOrgId String
+  status         ConnectionStatus @default(PENDING)
+  requestedById  String
+  respondedAt    DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  requesterOrg Organization     @relation("ConnRequester", fields: [requesterOrgId], references: [id], onDelete: Cascade)
+  addresseeOrg Organization     @relation("ConnAddressee", fields: [addresseeOrgId], references: [id], onDelete: Cascade)
+  requestedBy  User             @relation(fields: [requestedById], references: [id], onDelete: Restrict)
+  shares       SharedResource[]
+
+  @@unique([requesterOrgId, addresseeOrgId]) // one connection per org pair
+  @@index([addresseeOrgId]) // "who wants to connect with me?"
+  @@index([status])
+}
+
+/// An explicit grant: one ticket OR one PR made visible to a partner org over a
+/// connection. External guests can view/comment only, and only on shared items.
+/// Exactly one of ticketId / pullRequestId is set (enforced in app + a DB CHECK).
+model SharedResource {
+  id            String             @id @default(cuid())
+  connectionId  String
+  ownerOrgId    String // the org that owns and is sharing the item
+  partnerOrgId  String // the org receiving access
+  resourceType  SharedResourceType
+  ticketId      String?
+  pullRequestId String?
+  sharedById    String
+  createdAt     DateTime           @default(now())
+  revokedAt     DateTime? // null = active share
+
+  connection  OrgConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  ownerOrg    Organization  @relation("ShareOwner", fields: [ownerOrgId], references: [id], onDelete: Cascade)
+  partnerOrg  Organization  @relation("SharePartner", fields: [partnerOrgId], references: [id], onDelete: Cascade)
+  ticket      Ticket?       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  pullRequest PullRequest?  @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
+  sharedBy    User          @relation(fields: [sharedById], references: [id], onDelete: Restrict)
+
+  @@index([partnerOrgId]) // "what has been shared WITH my org?"
+  @@index([ownerOrgId])
+  @@index([connectionId])
+  @@index([ticketId])
+  @@index([pullRequestId])
 }
