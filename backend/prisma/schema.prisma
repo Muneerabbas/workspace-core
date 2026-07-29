@@ -143,6 +143,7 @@ model User {
   reviews              PrReview[] // PRs this user reviews
   prVersions           PrVersion[] // PR edits this user made
   prComments           PrComment[] // PR review comments this user wrote
+  featureFlagOverrides FeatureFlagOverride[] // per-user flag overrides
   auditLogs            AuditLog[] // actions this user performed (nullable actor)
   sessions             Session[]
   invitationsSent      Invitation[] // member invitations this user issued
@@ -394,21 +395,39 @@ model AuditLog {
 // PER-TENANT CONFIGURATION
 // =============================================================================
 
-/// Per-organization feature flags. One row per (org, key).
+/// Per-organization feature flag = the ORG-SCOPED default. One row per (org, key).
 model FeatureFlag {
   id             String   @id @default(cuid())
   organizationId String
   key            String // e.g. "ai_digest", "attachments"
-  enabled        Boolean  @default(false)
+  enabled        Boolean  @default(false) // the organization-wide default
   value          Json? // optional richer config beyond on/off
   description    String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  overrides    FeatureFlagOverride[]
 
   @@unique([organizationId, key]) // a flag key is unique within an org
   @@index([organizationId])
+}
+
+/// USER-SCOPED override of a flag: forces a specific value for one user, taking
+/// precedence over the organization default when the flag is evaluated.
+model FeatureFlagOverride {
+  id            String   @id @default(cuid())
+  featureFlagId String
+  userId        String
+  enabled       Boolean // the forced value for this user
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  featureFlag FeatureFlag @relation(fields: [featureFlagId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([featureFlagId, userId]) // one override per (flag, user)
+  @@index([userId]) // "resolve all flags for this user"
 }
 
 // =============================================================================

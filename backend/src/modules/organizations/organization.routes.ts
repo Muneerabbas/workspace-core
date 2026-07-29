@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { RoleName } from "@prisma/client";
 
 import * as organizationController from "./organization.controller";
 import {
@@ -9,41 +8,35 @@ import {
 } from "./organization.validation";
 import { validateBody } from "../../middlewares/validate";
 import { authenticate } from "../../middlewares/auth.middleware";
-import { requireOrgRole } from "../../middlewares/rbac";
+import { requirePermission } from "../../middlewares/rbac";
+import { Permission } from "../../authz/permissions";
 
 /**
  * organization.routes.ts — wiring only. Each route composes:
- *   authenticate  → who are you (valid session)
- *   requireOrgRole→ may your ROLE CLASS touch this endpoint (coarse RBAC gate)
- *   validateBody  → is the payload well-formed
- *   controller    → thin HTTP handler → service (fine-grained authz + logic)
- *
- * `const { OWNER, ADMIN, REVIEWER, DEVELOPER, VIEWER } = RoleName` keeps the
- * gate declarations readable.
+ *   authenticate      → who are you (valid session)
+ *   requirePermission → does your ROLE hold this permission (RBAC matrix gate)
+ *   validateBody      → is the payload well-formed
+ *   controller        → thin HTTP handler → service (fine-grained authz + logic)
  */
-const { OWNER, ADMIN, REVIEWER, DEVELOPER, VIEWER } = RoleName;
-
 const router = Router();
 
-// Any authenticated user can create an org (they become OWNER).
+// Any authenticated user can create an org (they become OWNER) — no org context.
 router.post("/", authenticate, validateBody(createOrganizationSchema), organizationController.createOrganization);
 
-// Accept an invite: token-based, not gated by an org role (you aren't a member yet).
+// Accept an invite: token-based, not gated by an org permission (not a member yet).
 router.post("/invites/:token/accept", authenticate, organizationController.acceptInvite);
 
-// Any member may view the roster.
 router.get(
   "/:orgId/members",
   authenticate,
-  requireOrgRole(OWNER, ADMIN, REVIEWER, DEVELOPER, VIEWER),
+  requirePermission(Permission.ORG_READ),
   organizationController.listMembers
 );
 
-// Only OWNER/ADMIN manage membership.
 router.post(
   "/:orgId/invitations",
   authenticate,
-  requireOrgRole(OWNER, ADMIN),
+  requirePermission(Permission.ORG_MANAGE_MEMBERS),
   validateBody(inviteMemberSchema),
   organizationController.inviteMember
 );
@@ -51,7 +44,7 @@ router.post(
 router.patch(
   "/:orgId/members/:userId",
   authenticate,
-  requireOrgRole(OWNER, ADMIN),
+  requirePermission(Permission.ORG_MANAGE_MEMBERS),
   validateBody(changeRoleSchema),
   organizationController.changeRole
 );
@@ -59,7 +52,7 @@ router.patch(
 router.delete(
   "/:orgId/members/:userId",
   authenticate,
-  requireOrgRole(OWNER, ADMIN),
+  requirePermission(Permission.ORG_MANAGE_MEMBERS),
   organizationController.removeMember
 );
 

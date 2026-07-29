@@ -1,28 +1,28 @@
 import type { RequestHandler } from "express";
-import type { RoleName } from "@prisma/client";
 
 import { ForbiddenError, UnauthorizedError, BadRequestError } from "../common/errors";
 import { ROLE_RANK } from "../modules/organizations/organization.types";
 import * as orgRepository from "../modules/organizations/organization.repository";
+import { can, type Permission } from "../authz/permissions";
 
 /**
- * requireOrgRole — the RBAC gate.
+ * requirePermission — the reusable RBAC gate.
  *
  * Runs AFTER `authenticate`. It resolves the caller's role in the organization
- * named by `:orgId`, and:
- *   1. denies non-members outright (this is also the tenant-isolation boundary —
- *      you cannot touch an org you don't belong to);
- *   2. denies members whose role is not in `allowed`;
- *   3. lets a Platform Super Admin through even without a membership (the spec
- *      says they manage all organizations);
- * and attaches `req.membership` so the service can do the finer, relational
- * checks (rank comparisons, "can't remove the owner", etc.) without re-querying.
+ * named by `:orgId`, then checks that role holds EVERY listed permission
+ * against the central matrix (src/authz/permissions.ts). It also:
+ *   • denies non-members outright (this is the tenant-isolation boundary too —
+ *     you cannot touch an org you don't belong to);
+ *   • lets a Platform Super Admin through (they hold every permission);
+ *   • attaches `req.membership` so services can apply the finer, row-level rules
+ *     (author checks, rank comparisons, assigned-reviewer checks) without
+ *     re-querying.
  *
- * This is a COARSE gate. It answers "may this role class touch this endpoint?".
- * Row-level rules ("may THIS actor act on THAT target?") live in the service.
+ * Routes declare the PERMISSION they need, never a role — so re-mapping a role's
+ * powers is a one-line change in the matrix, not an edit across N routes.
  */
-export const requireOrgRole =
-  (...allowed: RoleName[]): RequestHandler =>
+export const requirePermission =
+  (...required: Permission[]): RequestHandler =>
   async (req, _res, next) => {
     try {
       if (!req.auth) throw new UnauthorizedError();
@@ -33,21 +33,23 @@ export const requireOrgRole =
       const membership = await orgRepository.findMembership(req.auth.userId, organizationId);
 
       if (membership) {
-        if (!allowed.includes(membership.role.name)) {
-          throw new ForbiddenError("Your role cannot perform this action");
+        const role = membership.role.name;
+        const allowed = required.every((permission) => can(role, permission));
+        if (!allowed) {
+          throw new ForbiddenError("You do not have permission to perform this action");
         }
         req.membership = {
           organizationId,
           userId: req.auth.userId,
-          role: membership.role.name,
-          rank: ROLE_RANK[membership.role.name],
+          role,
+          rank: ROLE_RANK[role],
           membershipId: membership.id,
           isPlatformAdmin: false,
         };
         return next();
       }
 
-      // Not a member — the only way through is Platform Super Admin.
+      // Not a member — the only way through is Platform Super Admin (all perms).
       const user = await orgRepository.findUserById(req.auth.userId);
       if (user?.isPlatformAdmin) {
         req.membership = {
