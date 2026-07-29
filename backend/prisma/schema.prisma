@@ -28,20 +28,30 @@ datasource db {
 // ENUMS — closed sets of values, validated by the database itself.
 // =============================================================================
 
-/// Org-scoped roles assigned through a Membership. Platform Super Admin is NOT
+/// Org-scoped roles assigned through a Membership, ordered by privilege:
+/// OWNER > ADMIN > REVIEWER > DEVELOPER > VIEWER. Platform Super Admin is NOT
 /// here: it is cross-org by nature and lives on User.isPlatformAdmin instead.
 enum RoleName {
-  ORG_ADMIN
-  SUPPORT_AGENT
+  OWNER
+  ADMIN
   REVIEWER
-  CROSS_ORG_GUEST
+  DEVELOPER
+  VIEWER
+}
+
+/// Lifecycle of a member invitation.
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
 }
 
 enum TicketStatus {
-  OPEN
+  TODO
   IN_PROGRESS
-  RESOLVED
-  CLOSED
+  REVIEW
+  DONE
 }
 
 enum TicketPriority {
@@ -96,6 +106,7 @@ model Organization {
 
   // Owned data (all cascade-deleted with the org EXCEPT audit logs)
   memberships  Membership[]
+  invitations  Invitation[]
   tickets      Ticket[]
   comments     Comment[] // denormalized org link on ticket children
   attachments  Attachment[] // denormalized org link on ticket children
@@ -123,7 +134,8 @@ model User {
   updatedAt       DateTime @updatedAt
 
   memberships          Membership[]
-  tickets              Ticket[] // tickets authored
+  tickets              Ticket[]         @relation("TicketAuthor") // tickets authored
+  assignedTickets      Ticket[]         @relation("TicketAssignee") // tickets assigned to them
   comments             Comment[]
   attachments          Attachment[] // files uploaded
   pullRequests         PullRequest[] // PRs authored
@@ -131,6 +143,7 @@ model User {
   prVersions           PrVersion[] // PR edits this user made
   auditLogs            AuditLog[] // actions this user performed (nullable actor)
   sessions             Session[]
+  invitationsSent      Invitation[] // member invitations this user issued
   connectionsRequested OrgConnection[] // cross-org connections this user opened
   sharedResources      SharedResource[] // shares this user created
 }
@@ -143,6 +156,7 @@ model Role {
   description String?
 
   memberships Membership[]
+  invitations Invitation[]
 }
 
 /// The JOIN between User and Organization — the many-to-many that also carries
@@ -164,6 +178,30 @@ model Membership {
   @@index([roleId]) // "who are the reviewers?"
 }
 
+/// A pending invitation to join an org at a specific role. The invitee may not
+/// have an account yet, so we invite by email + opaque token; accepting turns
+/// the invitation into a Membership.
+model Invitation {
+  id             String           @id @default(cuid())
+  organizationId String
+  email          String // invitee email (stored lowercased)
+  roleId         String // role granted on accept
+  token          String           @unique // random secret in the invite link
+  status         InvitationStatus @default(PENDING)
+  invitedById    String
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  createdAt      DateTime         @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  role         Role         @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  invitedBy    User         @relation(fields: [invitedById], references: [id], onDelete: Restrict)
+
+  @@index([organizationId])
+  @@index([email]) // "invitations addressed to me"
+  @@index([organizationId, email, status]) // dedupe pending invites per org+email
+}
+
 // =============================================================================
 // DASHBOARD 1 — SUPPORT HUB (tickets, comments, attachments)
 // =============================================================================
@@ -171,24 +209,29 @@ model Membership {
 model Ticket {
   id             String         @id @default(cuid())
   organizationId String // tenant owner — the isolation key
-  authorId       String
+  authorId       String // who created it
+  assigneeId     String? // who it's assigned to (a member of the same org)
   title          String
   description    String?        @db.Text
-  status         TicketStatus   @default(OPEN)
+  status         TicketStatus   @default(TODO)
   priority       TicketPriority @default(MEDIUM)
+  labels         String[]       @default([]) // free-form tags on the ticket
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
   organization    Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  author          User             @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  author          User             @relation("TicketAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  assignee        User?            @relation("TicketAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
   comments        Comment[]
   attachments     Attachment[]
   sharedResources SharedResource[] // cross-org shares of this ticket
 
   @@index([organizationId]) // every tenant-scoped query filters on this
   @@index([authorId])
-  @@index([organizationId, status]) // "open tickets in my org"
+  @@index([assigneeId]) // "tickets assigned to me"
+  @@index([organizationId, status]) // "tickets by status in my org"
   @@index([organizationId, createdAt]) // recent-first listing per tenant
+  @@index([labels], type: Gin) // membership queries on the labels array
 }
 
 model Comment {

@@ -1,8 +1,12 @@
 import "express";
+import type { RoleName } from "@prisma/client";
 
 /**
- * The authenticated context attached by the `authenticate` middleware.
- * Present only on routes guarded by that middleware.
+ * Request context attached by our middleware.
+ *   `auth`       — set by `authenticate` (valid, non-revoked session).
+ *   `membership` — set by `requireOrgRole` (the caller's standing in the target
+ *                  org). `role` is null / rank is Infinity for a Platform Super
+ *                  Admin acting on an org they are not a member of.
  */
 declare global {
   namespace Express {
@@ -11,6 +15,14 @@ declare global {
         userId: string;
         sessionId: string;
         activeOrganizationId: string | null;
+      };
+      membership?: {
+        organizationId: string;
+        userId: string;
+        role: RoleName | null;
+        rank: number;
+        membershipId: string | null;
+        isPlatformAdmin: boolean;
       };
     }
   }
