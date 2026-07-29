@@ -3,6 +3,7 @@ import { Router } from "express";
 import authRoutes from "../modules/auth/auth.routes";
 import organizationRoutes from "../modules/organizations/organization.routes";
 import ticketRoutes from "../modules/tickets/ticket.routes";
+import prRoutes from "../modules/pull-requests/pr.routes";
 
 /**
  * Top-level router: a switchboard that mounts each feature module under its
@@ -17,5 +18,6 @@ router.get("/health", (_req, res) => {
 router.use("/auth", authRoutes);
 router.use("/organizations", organizationRoutes);
 router.use("/organizations/:orgId/tickets", ticketRoutes);
+router.use("/organizations/:orgId/pull-requests", prRoutes);
 
 export default router;

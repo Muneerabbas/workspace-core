@@ -111,6 +111,7 @@ model Organization {
   comments     Comment[] // denormalized org link on ticket children
   attachments  Attachment[] // denormalized org link on ticket children
   pullRequests PullRequest[]
+  prComments   PrComment[]
   featureFlags FeatureFlag[]
   auditLogs    AuditLog[]
   sessions     Session[] // sessions whose active org context is this org
@@ -141,6 +142,7 @@ model User {
   pullRequests         PullRequest[] // PRs authored
   reviews              PrReview[] // PRs this user reviews
   prVersions           PrVersion[] // PR edits this user made
+  prComments           PrComment[] // PR review comments this user wrote
   auditLogs            AuditLog[] // actions this user performed (nullable actor)
   sessions             Session[]
   invitationsSent      Invitation[] // member invitations this user issued
@@ -293,6 +295,7 @@ model PullRequest {
   author          User             @relation(fields: [authorId], references: [id], onDelete: Restrict)
   reviews         PrReview[]
   versions        PrVersion[]
+  comments        PrComment[]
   sharedResources SharedResource[]
 
   @@index([organizationId])
@@ -337,6 +340,24 @@ model PrVersion {
 
   @@unique([pullRequestId, versionNumber]) // no duplicate version numbers per PR
   @@index([pullRequestId])
+}
+
+/// Standalone review-discussion comments on a PR (distinct from a reviewer's
+/// approve/reject note, which lives on PrReview.comment).
+model PrComment {
+  id             String   @id @default(cuid())
+  pullRequestId  String
+  organizationId String // denormalized for uniform tenant scoping
+  authorId       String
+  body           String   @db.Text
+  createdAt      DateTime @default(now())
+
+  pullRequest  PullRequest  @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  author       User         @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([pullRequestId]) // load a PR's comment thread
+  @@index([organizationId])
 }
 
 // =============================================================================
