@@ -114,6 +114,7 @@ model Organization {
   prComments   PrComment[]
   featureFlags FeatureFlag[]
   auditLogs    AuditLog[]
+  digests      Digest[]
   sessions     Session[] // sessions whose active org context is this org
 
   // Cross-org relationships (two links each → named relations required)
@@ -144,6 +145,7 @@ model User {
   prVersions           PrVersion[] // PR edits this user made
   prComments           PrComment[] // PR review comments this user wrote
   featureFlagOverrides FeatureFlagOverride[] // per-user flag overrides
+  digests              Digest[] // personalized daily digests
   auditLogs            AuditLog[] // actions this user performed (nullable actor)
   sessions             Session[]
   invitationsSent      Invitation[] // member invitations this user issued
@@ -428,6 +430,28 @@ model FeatureFlagOverride {
 
   @@unique([featureFlagId, userId]) // one override per (flag, user)
   @@index([userId]) // "resolve all flags for this user"
+}
+
+/// A generated personalized daily digest for one user in one org. This row IS
+/// the in-app notification (the "bell"): unread = readAt is null. Digests are
+/// produced by the background job, never on page load.
+model Digest {
+  id             String   @id @default(cuid())
+  userId         String
+  organizationId String
+  summary        String   @db.Text // the natural-language summary (mock-AI output)
+  stats          Json? // structured counts behind the summary
+  periodStart    DateTime // window this digest covers
+  periodEnd      DateTime
+  readAt         DateTime? // null = unread (drives the bell badge)
+  createdAt      DateTime @default(now())
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt]) // "my digests, newest first"
+  @@index([userId, readAt]) // unread-count badge
+  @@index([organizationId])
 }
 
 // =============================================================================

@@ -22,6 +22,11 @@ const envSchema = z.object({
   // Optional: set to the parent domain in production so the refresh cookie is
   // shared across both dashboards' subdomains.
   COOKIE_DOMAIN: z.string().optional(),
+
+  // AI Daily Digest background job.
+  DIGEST_ENABLED: z.enum(["true", "false"]).default("true").transform((v) => v === "true"),
+  DIGEST_INTERVAL_MINUTES: z.coerce.number().int().min(1).default(1440), // daily
+  DIGEST_LOOKBACK_HOURS: z.coerce.number().int().min(1).default(24),
 });
 
 const parsed = envSchema.safeParse(process.env);
