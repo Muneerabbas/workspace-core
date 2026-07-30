@@ -47,7 +47,7 @@ export default function TicketsPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">Tickets</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Tickets</h1>
         <Button onClick={() => setOpen(true)}>New ticket</Button>
       </div>
 
@@ -79,7 +79,7 @@ export default function TicketsPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-xs text-zinc-500">
+                <tr className="text-left text-xs text-muted">
                   <th className="py-2">Title</th>
                   <th className="py-2">Priority</th>
                   <th className="py-2">Assignee</th>
@@ -89,15 +89,15 @@ export default function TicketsPage() {
               </thead>
               <tbody>
                 {tickets.data.items.map((t) => (
-                  <tr key={t.id} className="border-t border-zinc-100 dark:border-zinc-800">
+                  <tr key={t.id} className="border-t border-line">
                     <td className="py-2">
                       <p className="font-medium">{t.title}</p>
                       {t.labels.length > 0 && (
-                        <p className="text-xs text-zinc-400">{t.labels.join(", ")}</p>
+                        <p className="text-xs text-subtle">{t.labels.join(", ")}</p>
                       )}
                     </td>
                     <td className="py-2"><PriorityBadge priority={t.priority} /></td>
-                    <td className="py-2 text-zinc-500">{t.assignee?.name ?? "Unassigned"}</td>
+                    <td className="py-2 text-muted">{t.assignee?.name ?? "Unassigned"}</td>
                     <td className="py-2">
                       <Select
                         value={t.status}
@@ -139,7 +139,7 @@ export default function TicketsPage() {
               {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
             </Select>
           </div>
-          {error && <p className="text-sm text-rose-600">{error}</p>}
+          {error && <p className="text-sm text-danger">{error}</p>}
           <Button type="submit" className="w-full" disabled={createTicket.isPending}>
             {createTicket.isPending ? "Creating…" : "Create ticket"}
           </Button>

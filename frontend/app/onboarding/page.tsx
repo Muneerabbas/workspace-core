@@ -54,8 +54,8 @@ export default function OnboardingPage() {
         <h1 className="mb-1 text-xl font-bold">
           {hasOrgs ? "Create another organization" : "Create your organization"}
         </h1>
-        <p className="mb-5 text-sm text-zinc-500">
-          You&apos;ll be the <span className="font-medium">Owner</span>. This is your workspace for
+        <p className="mb-5 text-sm text-muted">
+          You&apos;ll be the <span className="font-medium text-fg">Owner</span>. This is your workspace for
           tickets, pull requests, and everything else.
         </p>
         <form onSubmit={onSubmit} className="space-y-3">
@@ -70,14 +70,16 @@ export default function OnboardingPage() {
               autoFocus
             />
           </div>
-          {error && <p className="text-sm text-rose-600">{error}</p>}
+          {error && (
+            <p className="rounded-md bg-danger-wash px-3 py-2 text-[13px] text-danger">{error}</p>
+          )}
           <Button type="submit" className="w-full" disabled={loading}>
             {loading ? "Creating…" : "Create organization"}
           </Button>
         </form>
         {hasOrgs && (
-          <p className="mt-4 text-center text-sm text-zinc-500">
-            <Link href="/dashboard" className="font-medium text-indigo-600 hover:underline">
+          <p className="mt-4 text-center text-sm text-muted">
+            <Link href="/dashboard" className="font-medium text-accent-text hover:underline">
               Back to dashboard
             </Link>
           </p>

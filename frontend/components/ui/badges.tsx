@@ -1,61 +1,61 @@
 "use client";
 
-import { Badge } from "./index";
+import { Badge, type BadgeColor } from "./index";
 import type { PrStatus, ReviewState, RoleName, TicketPriority, TicketStatus } from "@/types/api";
 
 /** Domain-specific status badges with consistent colors across the app. */
 
 export function TicketStatusBadge({ status }: { status: TicketStatus }) {
-  const map = {
-    TODO: { color: "zinc", label: "To Do" },
-    IN_PROGRESS: { color: "blue", label: "In Progress" },
-    REVIEW: { color: "amber", label: "Review" },
-    DONE: { color: "green", label: "Done" },
-  } as const;
+  const map: Record<TicketStatus, { color: BadgeColor; label: string }> = {
+    TODO: { color: "neutral", label: "To Do" },
+    IN_PROGRESS: { color: "info", label: "In Progress" },
+    REVIEW: { color: "warning", label: "Review" },
+    DONE: { color: "success", label: "Done" },
+  };
   const s = map[status];
-  return <Badge color={s.color}>{s.label}</Badge>;
+  return <Badge color={s.color} dot>{s.label}</Badge>;
 }
 
 export function PriorityBadge({ priority }: { priority: TicketPriority }) {
-  const map = {
-    LOW: "zinc",
-    MEDIUM: "blue",
-    HIGH: "amber",
-    URGENT: "rose",
-  } as const;
-  return <Badge color={map[priority]}>{priority}</Badge>;
+  const map: Record<TicketPriority, BadgeColor> = {
+    LOW: "neutral",
+    MEDIUM: "info",
+    HIGH: "warning",
+    URGENT: "danger",
+  };
+  return <Badge color={map[priority]} dot>{priority}</Badge>;
 }
 
 export function PrStatusBadge({ status }: { status: PrStatus }) {
-  const map = {
-    DRAFT: { color: "zinc", label: "Draft" },
-    IN_REVIEW: { color: "amber", label: "In Review" },
-    APPROVED: { color: "green", label: "Approved" },
-    REJECTED: { color: "rose", label: "Rejected" },
-    MERGED: { color: "indigo", label: "Merged" },
-  } as const;
+  const map: Record<PrStatus, { color: BadgeColor; label: string }> = {
+    DRAFT: { color: "neutral", label: "Draft" },
+    IN_REVIEW: { color: "warning", label: "In Review" },
+    APPROVED: { color: "success", label: "Approved" },
+    REJECTED: { color: "danger", label: "Rejected" },
+    MERGED: { color: "accent", label: "Merged" },
+  };
   const s = map[status];
-  return <Badge color={s.color}>{s.label}</Badge>;
+  return <Badge color={s.color} dot>{s.label}</Badge>;
 }
 
 export function ReviewStateBadge({ state }: { state: ReviewState }) {
-  const map = {
-    PENDING: { color: "zinc", label: "Pending" },
-    APPROVED: { color: "green", label: "Approved" },
-    CHANGES_REQUESTED: { color: "amber", label: "Changes" },
-    REJECTED: { color: "rose", label: "Rejected" },
-  } as const;
+  const map: Record<ReviewState, { color: BadgeColor; label: string }> = {
+    PENDING: { color: "neutral", label: "Pending" },
+    APPROVED: { color: "success", label: "Approved" },
+    CHANGES_REQUESTED: { color: "warning", label: "Changes" },
+    REJECTED: { color: "danger", label: "Rejected" },
+  };
   const s = map[state];
-  return <Badge color={s.color}>{s.label}</Badge>;
+  return <Badge color={s.color} dot>{s.label}</Badge>;
 }
 
 export function RoleBadge({ role }: { role: RoleName }) {
-  const map = {
-    OWNER: "indigo",
-    ADMIN: "blue",
-    REVIEWER: "amber",
-    DEVELOPER: "green",
-    VIEWER: "zinc",
-  } as const;
+  const map: Record<RoleName, BadgeColor> = {
+    OWNER: "accent",
+    ADMIN: "info",
+    REVIEWER: "warning",
+    DEVELOPER: "success",
+    VIEWER: "neutral",
+  };
   return <Badge color={map[role]}>{role}</Badge>;
 }

@@ -1,26 +1,189 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+ * Design language: "Console" — warm paper neutrals, an ink-black primary,
+ * a single evergreen accent, and mono for structural metadata. Tokens flip
+ * automatically with the OS theme, so components style once and read right in
+ * both. Values are OKLCH for even perceptual steps between light and dark.
+ */
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+:root {
+  /* Surfaces */
+  --paper: oklch(0.985 0.004 95);      /* app background — warm off-white */
+  --surface: oklch(1 0 0);             /* cards, panels */
+  --surface-2: oklch(0.965 0.005 95);  /* insets, hovers, table stripes */
+  --line: oklch(0.9 0.006 95);         /* hairline borders */
+  --line-strong: oklch(0.84 0.008 95); /* input borders, dividers */
+
+  /* Text */
+  --fg: oklch(0.24 0.01 75);           /* primary text — warm near-black */
+  --fg-muted: oklch(0.5 0.012 80);     /* secondary text */
+  --fg-subtle: oklch(0.62 0.012 85);   /* captions, placeholders */
+
+  /* Ink primary (buttons, high-emphasis) */
+  --ink: oklch(0.26 0.012 75);
+  --ink-hover: oklch(0.34 0.014 75);
+  --ink-fg: oklch(0.98 0.004 95);
+
+  /* Accent — evergreen */
+  --accent: oklch(0.55 0.09 175);
+  --accent-hover: oklch(0.49 0.09 175);
+  --accent-fg: oklch(0.99 0 0);
+  --accent-wash: oklch(0.95 0.03 175);  /* tinted active/hover backgrounds */
+  --accent-text: oklch(0.46 0.09 175);  /* accent used as text/links */
+
+  /* Semantic */
+  --success: oklch(0.55 0.11 150);
+  --success-wash: oklch(0.95 0.04 150);
+  --warning: oklch(0.62 0.12 75);
+  --warning-wash: oklch(0.95 0.05 85);
+  --danger: oklch(0.55 0.16 25);
+  --danger-wash: oklch(0.95 0.04 25);
+  --info: oklch(0.55 0.09 175);
+  --info-wash: oklch(0.95 0.03 175);
+
+  --ring: oklch(0.55 0.09 175 / 0.35);
+  --shadow: 0 1px 2px oklch(0.24 0.01 75 / 0.05), 0 1px 3px oklch(0.24 0.01 75 / 0.04);
+  --shadow-lg: 0 10px 30px -12px oklch(0.24 0.01 75 / 0.22);
+  --radius: 0.625rem;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --paper: oklch(0.17 0.006 75);
+    --surface: oklch(0.205 0.007 75);
+    --surface-2: oklch(0.245 0.008 75);
+    --line: oklch(0.29 0.008 75);
+    --line-strong: oklch(0.36 0.01 75);
+
+    --fg: oklch(0.94 0.004 95);
+    --fg-muted: oklch(0.72 0.01 90);
+    --fg-subtle: oklch(0.58 0.01 85);
+
+    --ink: oklch(0.94 0.004 95);
+    --ink-hover: oklch(0.86 0.006 95);
+    --ink-fg: oklch(0.2 0.008 75);
+
+    --accent: oklch(0.72 0.11 175);
+    --accent-hover: oklch(0.78 0.11 175);
+    --accent-fg: oklch(0.18 0.02 175);
+    --accent-wash: oklch(0.32 0.05 175);
+    --accent-text: oklch(0.78 0.1 175);
+
+    --success: oklch(0.72 0.13 150);
+    --success-wash: oklch(0.3 0.06 150);
+    --warning: oklch(0.78 0.13 80);
+    --warning-wash: oklch(0.32 0.06 80);
+    --danger: oklch(0.68 0.16 25);
+    --danger-wash: oklch(0.32 0.08 25);
+    --info: oklch(0.72 0.11 175);
+    --info-wash: oklch(0.3 0.05 175);
+
+    --ring: oklch(0.72 0.11 175 / 0.4);
+    --shadow: 0 1px 2px oklch(0 0 0 / 0.3), 0 1px 3px oklch(0 0 0 / 0.25);
+    --shadow-lg: 0 12px 34px -12px oklch(0 0 0 / 0.6);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Expose tokens to Tailwind's utility engine (bg-surface, text-muted, …). */
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+
+  --color-fg: var(--fg);
+  --color-muted: var(--fg-muted);
+  --color-subtle: var(--fg-subtle);
+
+  --color-ink: var(--ink);
+  --color-ink-hover: var(--ink-hover);
+  --color-ink-fg: var(--ink-fg);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-wash: var(--accent-wash);
+  --color-accent-text: var(--accent-text);
+
+  --color-success: var(--success);
+  --color-success-wash: var(--success-wash);
+  --color-warning: var(--warning);
+  --color-warning-wash: var(--warning-wash);
+  --color-danger: var(--danger);
+  --color-danger-wash: var(--danger-wash);
+  --color-info: var(--info);
+  --color-info-wash: var(--info-wash);
+
+  --radius-lg: var(--radius);
+
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", monospace;
 }
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv01", "cv03", "ss03";
+  }
+
+  /* Tighter, more intentional headings. */
+  h1, h2, h3 {
+    letter-spacing: -0.014em;
+  }
+
+  ::selection {
+    background: var(--accent-wash);
+    color: var(--fg);
+  }
+
+  /* A focus ring that reads as designed, not default-blue. */
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* Quiet, on-theme scrollbars. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+  *::-webkit-scrollbar { width: 10px; height: 10px; }
+  *::-webkit-scrollbar-thumb {
+    background: var(--line-strong);
+    border: 3px solid var(--paper);
+    border-radius: 999px;
+  }
+  *::-webkit-scrollbar-thumb:hover { background: var(--fg-subtle); }
+}
+
+/* Eyebrow / structural label — mono, tracked, uppercase. A recurring
+   typographic motif that signals "engineering console", not template. */
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--fg-subtle);
+  font-weight: 500;
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.animate-pop-in { animation: pop-in 0.14s ease-out; }
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.animate-fade-in { animation: fade-in 0.16s ease-out; }

@@ -51,12 +51,12 @@ export default function PullRequestsPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">Pull Requests</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Pull Requests</h1>
         <Button onClick={() => setOpen(true)}>New PR</Button>
       </div>
 
       {actionError && (
-        <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-600 dark:bg-rose-950/40">
+        <p className="rounded-lg bg-danger-wash px-3 py-2 text-sm text-danger">
           {actionError}
         </p>
       )}
@@ -73,7 +73,7 @@ export default function PullRequestsPage() {
                     <h3 className="font-semibold">{pr.title}</h3>
                     <PrStatusBadge status={pr.status} />
                   </div>
-                  <p className="mt-1 text-xs text-zinc-500">
+                  <p className="mt-1 text-xs text-muted">
                     by {pr.author.name} · v{pr.currentVersion} ·{" "}
                     <span className="font-medium">
                       {pr.approvals}/{pr.requiredApprovals} approvals
@@ -82,7 +82,7 @@ export default function PullRequestsPage() {
                   {pr.reviewers.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {pr.reviewers.map((r) => (
-                        <span key={r.userId} className="inline-flex items-center gap-1 text-xs text-zinc-500">
+                        <span key={r.userId} className="inline-flex items-center gap-1 text-xs text-muted">
                           {r.name} <ReviewStateBadge state={r.state} />
                         </span>
                       ))}
@@ -142,7 +142,7 @@ export default function PullRequestsPage() {
               onChange={(e) => setRequiredApprovals(Number(e.target.value))}
             />
           </div>
-          {formError && <p className="text-sm text-rose-600">{formError}</p>}
+          {formError && <p className="text-sm text-danger">{formError}</p>}
           <Button type="submit" className="w-full" disabled={createPr.isPending}>
             {createPr.isPending ? "Creating…" : "Create PR"}
           </Button>

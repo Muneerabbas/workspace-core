@@ -41,24 +41,24 @@ export default function DashboardPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">{activeOrg?.organizationName ?? "Dashboard"}</h1>
-        <p className="text-sm text-zinc-500">
+        <h1 className="text-2xl font-semibold tracking-tight">{activeOrg?.organizationName ?? "Dashboard"}</h1>
+        <p className="text-sm text-muted">
           Your role here: <RoleBadge role={activeOrg?.role ?? "VIEWER"} />
         </p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Card>
-          <p className="text-xs text-zinc-500">Members</p>
-          <p className="text-2xl font-bold">{members.data?.length ?? "—"}</p>
+          <p className="text-xs text-muted">Members</p>
+          <p className="text-2xl font-semibold tracking-tight">{members.data?.length ?? "—"}</p>
         </Card>
         <Card>
-          <p className="text-xs text-zinc-500">Your organizations</p>
-          <p className="text-2xl font-bold">{user?.memberships.length ?? 0}</p>
+          <p className="text-xs text-muted">Your organizations</p>
+          <p className="text-2xl font-semibold tracking-tight">{user?.memberships.length ?? 0}</p>
         </Card>
         <Card>
-          <p className="text-xs text-zinc-500">Platform admin</p>
-          <p className="text-2xl font-bold">{user?.isPlatformAdmin ? "Yes" : "No"}</p>
+          <p className="text-xs text-muted">Platform admin</p>
+          <p className="text-2xl font-semibold tracking-tight">{user?.isPlatformAdmin ? "Yes" : "No"}</p>
         </Card>
       </div>
 
@@ -76,7 +76,7 @@ export default function DashboardPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-xs text-zinc-500">
+                <tr className="text-left text-xs text-muted">
                   <th className="py-2">Name</th>
                   <th className="py-2">Email</th>
                   <th className="py-2">Role</th>
@@ -85,9 +85,9 @@ export default function DashboardPage() {
               </thead>
               <tbody>
                 {members.data.map((m) => (
-                  <tr key={m.userId} className="border-t border-zinc-100 dark:border-zinc-800">
+                  <tr key={m.userId} className="border-t border-line">
                     <td className="py-2 font-medium">{m.name}</td>
-                    <td className="py-2 text-zinc-500">{m.email}</td>
+                    <td className="py-2 text-muted">{m.email}</td>
                     <td className="py-2">
                       {m.role === "OWNER" ? (
                         <RoleBadge role={m.role} />
@@ -128,10 +128,10 @@ export default function DashboardPage() {
       <Modal open={inviteOpen} onClose={() => setInviteOpen(false)} title="Invite a member">
         {inviteToken ? (
           <div className="space-y-3">
-            <p className="text-sm text-zinc-600 dark:text-zinc-300">
+            <p className="text-sm text-muted">
               Invite created. Share this token so they can accept:
             </p>
-            <code className="block break-all rounded-lg bg-zinc-100 p-2 text-xs dark:bg-zinc-800">
+            <code className="block break-all rounded-lg border border-line bg-surface-2 p-2.5 font-mono text-xs text-fg">
               {inviteToken}
             </code>
             <Button onClick={() => setInviteOpen(false)} className="w-full">Done</Button>
@@ -150,7 +150,7 @@ export default function DashboardPage() {
                 ))}
               </Select>
             </div>
-            {error && <p className="text-sm text-rose-600">{error}</p>}
+            {error && <p className="text-sm text-danger">{error}</p>}
             <Button type="submit" className="w-full" disabled={invite.isPending}>
               {invite.isPending ? "Inviting…" : "Send invite"}
             </Button>

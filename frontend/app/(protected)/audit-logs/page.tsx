@@ -15,7 +15,7 @@ export default function AuditLogsPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
-      <h1 className="text-2xl font-bold">Audit Logs</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Audit Logs</h1>
 
       <div className="flex flex-wrap gap-2">
         <Input
@@ -40,7 +40,7 @@ export default function AuditLogsPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-xs text-zinc-500">
+                <tr className="text-left text-xs text-muted">
                   <th className="py-2">Time</th>
                   <th className="py-2">Actor</th>
                   <th className="py-2">Action</th>
@@ -49,13 +49,13 @@ export default function AuditLogsPage() {
               </thead>
               <tbody>
                 {logs.data.items.map((log) => (
-                  <tr key={log.id} className="border-t border-zinc-100 align-top dark:border-zinc-800">
-                    <td className="whitespace-nowrap py-2 text-zinc-500">{formatDate(log.createdAt)}</td>
-                    <td className="py-2 text-zinc-500">{log.actor.email}</td>
+                  <tr key={log.id} className="border-t border-line align-top">
+                    <td className="whitespace-nowrap py-2 text-muted">{formatDate(log.createdAt)}</td>
+                    <td className="py-2 text-muted">{log.actor.email}</td>
                     <td className="py-2"><Badge color="indigo">{log.action}</Badge></td>
                     <td className="py-2">
-                      <span className="text-zinc-700 dark:text-zinc-300">{log.entityType}</span>
-                      <span className="ml-1 text-xs text-zinc-400">{log.entityId.slice(0, 8)}</span>
+                      <span className="text-fg">{log.entityType}</span>
+                      <span className="ml-1 text-xs text-subtle">{log.entityId.slice(0, 8)}</span>
                     </td>
                   </tr>
                 ))}
@@ -69,7 +69,7 @@ export default function AuditLogsPage() {
 
       {logs.data && logs.data.total > logs.data.limit && (
         <div className="flex items-center justify-between text-sm">
-          <span className="text-zinc-500">
+          <span className="text-muted">
             Page {logs.data.page} · {logs.data.total} entries
           </span>
           <div className="flex gap-2">

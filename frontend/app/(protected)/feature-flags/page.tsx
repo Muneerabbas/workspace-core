@@ -34,7 +34,7 @@ export default function FeatureFlagsPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold">Feature Flags</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Feature Flags</h1>
         <Button onClick={() => setOpen(true)}>New flag</Button>
       </div>
 
@@ -56,7 +56,7 @@ export default function FeatureFlagsPage() {
                     )}
                   </div>
                   {flag.description && (
-                    <p className="mt-1 text-xs text-zinc-500">{flag.description}</p>
+                    <p className="mt-1 text-xs text-muted">{flag.description}</p>
                   )}
                 </div>
                 <div className="flex gap-2">
@@ -94,7 +94,7 @@ export default function FeatureFlagsPage() {
             <Label>Description</Label>
             <Input value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
-          {error && <p className="text-sm text-rose-600">{error}</p>}
+          {error && <p className="text-sm text-danger">{error}</p>}
           <Button type="submit" className="w-full" disabled={createFlag.isPending}>
             {createFlag.isPending ? "Creating…" : "Create flag"}
           </Button>
