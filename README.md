@@ -7,6 +7,15 @@ A multi-tenant SaaS workspace that brings two team dashboards under one login:
 
 On top of those sit the platform features you'd expect from a real product: role-based access control, organization switching, secure sessions, cross-organization collaboration, and an automatic "AI" daily digest.
 
+## 🌐 Live deployment
+
+| Part | Host | URL |
+|------|------|-----|
+| Frontend | **Vercel** | <https://workspace-core-seven.vercel.app> |
+| Backend API | **Render** | <https://workspace-core-wzrj.onrender.com/api> |
+
+> The backend runs on Render's free tier, so the first request after it's been idle may take ~30–60s to wake up.
+
 > This is a full-stack learning project. The [full write-up](DOCUMENTATION.md) explains **what** it does, **how** it's built, and **why** each decision was made — read that if you want the story behind the code.
 
 ---
@@ -23,7 +32,7 @@ On top of those sit the platform features you'd expect from a real product: role
 | Frontend | **Next.js 16 + React 19** (App Router) | File-based routing, server + client components |
 | Data fetching | **TanStack Query** | Caching, refetching, loading/error states for free |
 | Styling | **Tailwind CSS 4** | Utility-first styling, custom "Console" design tokens |
-| Hosting | **Render** (backend + Postgres), frontend build | Simple push-to-deploy |
+| Hosting | **Vercel** (frontend) + **Render** (backend + Postgres) | Simple push-to-deploy |
 
 ---
 

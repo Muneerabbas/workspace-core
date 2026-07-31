@@ -236,6 +236,8 @@ Every guarantee shows up in this one flow: **authentication, RBAC, validation, t
 | ORM / DB | Prisma 6, PostgreSQL |
 | Auth | JWT (access) + httpOnly refresh cookie, bcrypt |
 | Validation | Zod |
-| Hosting | Render (backend + Postgres) |
+| Hosting | Vercel (frontend) + Render (backend + Postgres) |
+
+**Live URLs:** frontend <https://workspace-core-seven.vercel.app> · backend API <https://workspace-core-wzrj.onrender.com/api>
 
 For a narrative walk-through of *why* each choice was made, see [../DOCUMENTATION.md](../DOCUMENTATION.md).

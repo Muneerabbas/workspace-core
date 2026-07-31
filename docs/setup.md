@@ -2,6 +2,12 @@
 
 This guide takes you from a fresh clone to a working app on your own machine. Two programs run side by side: the **backend** API (port 5000) and the **frontend** UI (port 3000).
 
+> **Just want the live app?** It's already deployed:
+> - Frontend (Vercel): <https://workspace-core-seven.vercel.app>
+> - Backend API (Render): <https://workspace-core-wzrj.onrender.com/api>
+>
+> The steps below are for running it **locally**.
+
 ---
 
 ## 1. Prerequisites

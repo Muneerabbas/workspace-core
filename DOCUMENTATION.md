@@ -470,9 +470,18 @@ Throughout, the guiding principle was: **decide each rule in exactly one place.*
 
 ## 15. Deployment
 
+**Live URLs**
+
+| Part | Host | URL |
+|------|------|-----|
+| Frontend | Vercel | <https://workspace-core-seven.vercel.app> |
+| Backend API | Render | <https://workspace-core-wzrj.onrender.com/api> |
+
+- **Frontend** is deployed on **Vercel** (the native host for Next.js) — push to the repo and Vercel builds and serves it.
 - **Backend + database** run on **Render**. The build compiles TypeScript (`tsc`) and runs `node dist/server.js`; `prisma generate` runs on install via a `postinstall` hook.
+- On Render's free tier the backend **sleeps when idle**, so the first request after a quiet period can take ~30–60s to wake the service.
 - Because the frontend and backend are on **different origins**, the refresh cookie is sent with `SameSite=None; Secure` so the browser allows it cross-site, and CORS is configured with `credentials: true`.
-- The **frontend** defaults its API base URL to the deployed backend (`frontend/lib/config.ts`), so a fresh build works out of the box. Setting `NEXT_PUBLIC_API_URL` overrides it for local development.
+- The **frontend** defaults its API base URL to the deployed Render backend (`frontend/lib/config.ts`), so a fresh build works out of the box. Setting `NEXT_PUBLIC_API_URL` overrides it for local development.
 - Environment variables (`DATABASE_URL`, `JWT_ACCESS_SECRET`, digest settings…) are validated at boot, so a misconfigured deploy fails fast with a clear error rather than serving broken requests.
 
 ---
