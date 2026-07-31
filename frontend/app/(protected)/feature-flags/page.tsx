@@ -48,11 +48,11 @@ export default function FeatureFlagsPage() {
                 <div>
                   <div className="flex items-center gap-2">
                     <code className="font-mono text-sm font-semibold">{flag.key}</code>
-                    <Badge color={flag.enabled ? "green" : "zinc"}>
+                    <Badge color={flag.enabled ? "success" : "neutral"}>
                       {flag.enabled ? "Enabled" : "Disabled"}
                     </Badge>
                     {flag.overrideCount > 0 && (
-                      <Badge color="amber">{flag.overrideCount} user override(s)</Badge>
+                      <Badge color="warning">{flag.overrideCount} user override(s)</Badge>
                     )}
                   </div>
                   {flag.description && (

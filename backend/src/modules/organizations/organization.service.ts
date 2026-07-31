@@ -2,6 +2,8 @@ import crypto from "node:crypto";
 import { RoleName } from "@prisma/client";
 
 import * as orgRepository from "./organization.repository";
+import * as flagRepository from "../feature-flags/flag.repository";
+import { FlagKey } from "../feature-flags/flag.constants";
 import {
   ConflictError,
   ForbiddenError,
@@ -11,6 +13,7 @@ import {
 import { ROLE_RANK } from "./organization.types";
 import type {
   ActorContext,
+  IncomingInvitationDto,
   InvitationDto,
   MemberDto,
   OrganizationDto,
@@ -60,6 +63,21 @@ export async function createOrganization(
     ownerUserId: creatorUserId,
     ownerRoleId,
   });
+
+  // Provision the cross-org sharing flag (OFF by default) so it shows up in the
+  // org's Feature Flags page ready to toggle. Best-effort: a failure here must
+  // not fail org creation — an admin can always create the flag by hand.
+  try {
+    await flagRepository.createFlag({
+      organizationId: org.id,
+      key: FlagKey.CROSS_ORG_SHARING,
+      enabled: false,
+      description: "Allow sharing tickets with other organizations (read-only).",
+    });
+  } catch {
+    // ignore — flag is optional infrastructure, not part of the org contract
+  }
+
   return { id: org.id, name: org.name, slug: org.slug, createdAt: org.createdAt };
 }
 
@@ -74,7 +92,10 @@ export async function inviteMember(
 ): Promise<InvitationDto> {
   assertCanGrantRole(actor, input.role);
 
-  // Already a member?
+  // Invite by email — the invitee need NOT have an account yet. If they open the
+  // invite link without one, they register through it and the org is joined on
+  // the way in. If they already have an account and are already a member, block
+  // the duplicate.
   const existingUser = await orgRepository.findUserByEmail(input.email);
   if (existingUser) {
     const membership = await orgRepository.findMembership(
@@ -114,15 +135,81 @@ export async function inviteMember(
   };
 }
 
+// ---- List My Invitations ---------------------------------------------------
+// AuthZ: none beyond authentication — a user may always see the invitations
+// addressed to their OWN email, across every org. This is what lets a logged-in
+// member accept invites in-app instead of needing the emailed token link.
+export async function listMyInvitations(email: string): Promise<IncomingInvitationDto[]> {
+  const invites = await orgRepository.findPendingInvitationsByEmail(email);
+  const now = Date.now();
+  return invites
+    .filter((i) => i.expiresAt.getTime() > now) // hide expired ones
+    .map((i) => ({
+      id: i.id,
+      organizationId: i.organizationId,
+      organizationName: i.organization.name,
+      role: i.role.name,
+      invitedByName: i.invitedBy.name,
+      expiresAt: i.expiresAt,
+    }));
+}
+
+// ---- Invite Preview (public) -----------------------------------------------
+// PUBLIC (no auth): a person who received an invite link must be able to see
+// what they're being invited to BEFORE they have an account. Possessing the
+// token already implies they hold the link, so revealing the org name, the
+// invited email, and the role leaks nothing they didn't already receive.
+export async function getInvitePreview(token: string): Promise<{
+  organizationName: string;
+  email: string;
+  role: RoleName;
+  status: string;
+  expired: boolean;
+}> {
+  const invite = await orgRepository.findInvitationByToken(token);
+  if (!invite) throw new NotFoundError("Invitation is invalid or already used");
+  return {
+    organizationName: invite.organization.name,
+    email: invite.email,
+    role: invite.role.name,
+    status: invite.status,
+    expired: invite.expiresAt.getTime() < Date.now(),
+  };
+}
+
 // ---- Accept Invite ---------------------------------------------------------
 // AuthZ: the ACCEPTING user must be authenticated and their email must match the
 // invitation's email. Ownership of this action belongs to the invitee, not to
 // any org role — they aren't a member yet.
+
+/** By opaque token (from the emailed invite link). */
 export async function acceptInvite(
   token: string,
   accepterUserId: string
 ): Promise<{ organizationId: string; role: RoleName }> {
   const invite = await orgRepository.findInvitationByToken(token);
+  return finalizeAccept(invite, accepterUserId);
+}
+
+/** By invitation id — used by the in-app "invitations waiting for me" list,
+ *  where the invitee has no token but is signed in as the addressed user. */
+export async function acceptInvitation(
+  invitationId: string,
+  accepterUserId: string
+): Promise<{ organizationId: string; role: RoleName }> {
+  const invite = await orgRepository.findInvitationById(invitationId);
+  return finalizeAccept(invite, accepterUserId);
+}
+
+type LoadedInvitation = Awaited<ReturnType<typeof orgRepository.findInvitationByToken>>;
+
+/** Shared validation + membership creation for both accept paths. The email
+ *  check is the real gate: whether reached by token or by id, you can only
+ *  accept an invitation addressed to your own account. */
+async function finalizeAccept(
+  invite: LoadedInvitation,
+  accepterUserId: string
+): Promise<{ organizationId: string; role: RoleName }> {
   if (!invite || invite.status !== "PENDING") {
     throw new NotFoundError("Invitation is invalid or already used");
   }
@@ -150,6 +237,16 @@ export async function acceptInvite(
   });
 
   return { organizationId: invite.organizationId, role: invite.role.name };
+}
+
+// ---- Organization directory ------------------------------------------------
+// A flat list of all orgs (id/name/slug) so a user can pick a target to share a
+// ticket with. Authentication-only: it exposes just non-sensitive handles, the
+// same identifiers already used for org switching.
+export async function listDirectory(): Promise<
+  { id: string; name: string; slug: string }[]
+> {
+  return orgRepository.listAllOrganizations();
 }
 
 // ---- List Members ----------------------------------------------------------

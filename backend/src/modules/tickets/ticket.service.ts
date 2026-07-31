@@ -25,7 +25,7 @@ import type { TicketStatus } from "@prisma/client";
 
 // ---- Mappers ---------------------------------------------------------------
 
-function toTicketDto(t: TicketWithRefs): TicketDto {
+export function toTicketDto(t: TicketWithRefs): TicketDto {
   return {
     id: t.id,
     title: t.title,

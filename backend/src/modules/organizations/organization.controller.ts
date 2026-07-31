@@ -49,10 +49,36 @@ export async function inviteMember(req: Request, res: Response) {
   res.status(201).json({ success: true, data: { invitation } });
 }
 
+// GET /organizations/directory
+export async function listDirectory(_req: Request, res: Response) {
+  const organizations = await organizationService.listDirectory();
+  res.status(200).json({ success: true, data: { organizations } });
+}
+
+// GET /organizations/invitations/mine
+export async function listMyInvitations(req: Request, res: Response) {
+  if (!req.auth) throw new UnauthorizedError();
+  const invitations = await organizationService.listMyInvitations(req.auth.email);
+  res.status(200).json({ success: true, data: { invitations } });
+}
+
+// GET /organizations/invites/:token  (public — no auth)
+export async function getInvitePreview(req: Request, res: Response) {
+  const invite = await organizationService.getInvitePreview(param(req, "token"));
+  res.status(200).json({ success: true, data: { invite } });
+}
+
 // POST /organizations/invites/:token/accept
 export async function acceptInvite(req: Request, res: Response) {
   if (!req.auth) throw new UnauthorizedError();
   const result = await organizationService.acceptInvite(param(req, "token"), req.auth.userId);
+  res.status(200).json({ success: true, data: result });
+}
+
+// POST /organizations/invitations/:id/accept
+export async function acceptInvitation(req: Request, res: Response) {
+  if (!req.auth) throw new UnauthorizedError();
+  const result = await organizationService.acceptInvitation(param(req, "id"), req.auth.userId);
   res.status(200).json({ success: true, data: result });
 }
 

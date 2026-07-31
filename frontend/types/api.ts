@@ -115,3 +115,45 @@ export interface Paginated<T> {
   limit: number;
   total: number;
 }
+
+/** A feature flag resolved to its effective value for the current user. */
+export interface ResolvedFlag {
+  key: string;
+  enabled: boolean;
+  source: "user" | "organization";
+  value: unknown;
+}
+
+/** Public preview of an invitation, shown on the invite-link landing page. */
+export interface InvitePreview {
+  organizationName: string;
+  email: string;
+  role: RoleName;
+  status: string;
+  expired: boolean;
+}
+
+/** A public org handle, used as a share target in the picker. */
+export interface OrgDirectoryEntry {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+/** Owner-side: an org a ticket is currently shared with. */
+export interface TicketShare {
+  id: string;
+  partnerOrgId: string;
+  partnerOrgName: string;
+  sharedByName: string;
+  sharedAt: string;
+}
+
+/** Partner-side: a ticket another org shared into mine (read-only). */
+export interface SharedTicket {
+  shareId: string;
+  ownerOrgId: string;
+  ownerOrgName: string;
+  sharedAt: string;
+  ticket: Ticket;
+}

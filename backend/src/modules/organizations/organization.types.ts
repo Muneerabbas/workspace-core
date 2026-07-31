@@ -56,3 +56,14 @@ export interface InvitationDto {
   expiresAt: Date;
   status: string;
 }
+
+/** An invitation shown to the INVITEE (not the inviter): identifies the org they
+ *  were asked to join, without leaking the secret token. */
+export interface IncomingInvitationDto {
+  id: string;
+  organizationId: string;
+  organizationName: string;
+  role: RoleName;
+  invitedByName: string;
+  expiresAt: Date;
+}

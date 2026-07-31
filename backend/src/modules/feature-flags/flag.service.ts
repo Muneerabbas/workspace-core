@@ -158,3 +158,21 @@ export async function evaluateForUser(
     value: flag.value,
   };
 }
+
+/**
+ * Soft gate for OTHER modules that want to guard a capability behind a flag.
+ * Unlike evaluateForUser, a flag that was never defined resolves to `false`
+ * (capability off) instead of throwing — "no flag" and "flag off" are the same
+ * answer to "may I do this?".
+ */
+export async function isEnabledForUser(
+  organizationId: string,
+  userId: string,
+  key: string
+): Promise<boolean> {
+  const flag = await flagRepository.findFlagByKey(organizationId, key);
+  if (!flag) return false;
+  const overrides = await flagRepository.listOverridesForFlag(flag.id);
+  const override = overrides.find((o) => o.userId === userId);
+  return override ? override.enabled : flag.enabled;
+}

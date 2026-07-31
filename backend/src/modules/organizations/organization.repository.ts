@@ -34,6 +34,19 @@ export function createOrganizationWithOwner(params: {
 
 // ---- Memberships -----------------------------------------------------------
 
+export function findOrganizationById(id: string) {
+  return prisma.organization.findUnique({ where: { id } });
+}
+
+/** Lightweight directory of every org (id/name/slug) — powers the "share with
+ *  another organization" picker. Ordered by name for a stable dropdown. */
+export function listAllOrganizations() {
+  return prisma.organization.findMany({
+    select: { id: true, name: true, slug: true },
+    orderBy: { name: "asc" },
+  });
+}
+
 export function findMembership(userId: string, organizationId: string) {
   return prisma.membership.findUnique({
     where: { userId_organizationId: { userId, organizationId } },
@@ -84,6 +97,23 @@ export function findInvitationByToken(token: string) {
   return prisma.invitation.findUnique({
     where: { token },
     include: { role: true, organization: true },
+  });
+}
+
+export function findInvitationById(id: string) {
+  return prisma.invitation.findUnique({
+    where: { id },
+    include: { role: true, organization: true },
+  });
+}
+
+/** All still-pending invitations addressed to one email, across every org —
+ *  this is what powers a member's "invitations waiting for me" list. */
+export function findPendingInvitationsByEmail(email: string) {
+  return prisma.invitation.findMany({
+    where: { email, status: InvitationStatus.PENDING },
+    include: { role: true, organization: true, invitedBy: true },
+    orderBy: { createdAt: "desc" },
   });
 }
 

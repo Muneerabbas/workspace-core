@@ -5,6 +5,7 @@ import { useAuth, useActiveOrg } from "@/providers/auth-context";
 import { useMembers, useInviteMember, useChangeRole, useRemoveMember } from "@/features/organizations/api";
 import { Button, Card, Input, Label, Modal, Select, Spinner, EmptyState } from "@/components/ui";
 import { RoleBadge } from "@/components/ui/badges";
+import { PendingInvitations } from "@/components/pending-invitations";
 import { ApiError } from "@/lib/api-client";
 import type { RoleName } from "@/types/api";
 
@@ -61,6 +62,8 @@ export default function DashboardPage() {
           <p className="text-2xl font-semibold tracking-tight">{user?.isPlatformAdmin ? "Yes" : "No"}</p>
         </Card>
       </div>
+
+      <PendingInvitations />
 
       <Card>
         <div className="mb-4 flex items-center justify-between">
@@ -129,11 +132,20 @@ export default function DashboardPage() {
         {inviteToken ? (
           <div className="space-y-3">
             <p className="text-sm text-muted">
-              Invite created. Share this token so they can accept:
+              Invite created. Share this link — they can sign up (or sign in) and join through it:
             </p>
             <code className="block break-all rounded-lg border border-line bg-surface-2 p-2.5 font-mono text-xs text-fg">
-              {inviteToken}
+              {typeof window !== "undefined" ? `${window.location.origin}/invite/${inviteToken}` : `/invite/${inviteToken}`}
             </code>
+            <Button
+              variant="secondary"
+              className="w-full"
+              onClick={() =>
+                navigator.clipboard?.writeText(`${window.location.origin}/invite/${inviteToken}`)
+              }
+            >
+              Copy link
+            </Button>
             <Button onClick={() => setInviteOpen(false)} className="w-full">Done</Button>
           </div>
         ) : (
@@ -141,6 +153,9 @@ export default function DashboardPage() {
             <div>
               <Label>Email</Label>
               <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              <p className="mt-1 text-xs text-muted">
+                No account needed — you&apos;ll get a link they can use to sign up (or sign in) and join.
+              </p>
             </div>
             <div>
               <Label>Role</Label>

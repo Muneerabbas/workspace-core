@@ -10,8 +10,11 @@ import {
   type TicketFilters,
 } from "@/features/tickets/api";
 import { Button, Card, Input, Label, Modal, Select, Spinner, Textarea, EmptyState } from "@/components/ui";
-import { TicketStatusBadge, PriorityBadge } from "@/components/ui/badges";
+import { PriorityBadge } from "@/components/ui/badges";
 import { ApiError } from "@/lib/api-client";
+import { useFlag, FLAG_KEYS } from "@/features/feature-flags/api";
+import { TicketShareControl } from "@/components/ticket-share-control";
+import { SharedWithMe } from "@/components/shared-with-me";
 import type { TicketPriority, TicketStatus } from "@/types/api";
 
 const STATUSES: TicketStatus[] = ["TODO", "IN_PROGRESS", "REVIEW", "DONE"];
@@ -24,6 +27,7 @@ export default function TicketsPage() {
   const createTicket = useCreateTicket(orgId);
   const changeStatus = useChangeTicketStatus(orgId);
   const deleteTicket = useDeleteTicket(orgId);
+  const sharingEnabled = useFlag(orgId, FLAG_KEYS.CROSS_ORG_SHARING);
 
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
@@ -72,6 +76,15 @@ export default function TicketsPage() {
         </Select>
       </div>
 
+      <SharedWithMe orgId={orgId} />
+
+      {!sharingEnabled && (
+        <p className="text-xs text-muted">
+          Cross-org sharing is off. An owner or admin can enable it on the{" "}
+          <span className="font-medium text-fg">Feature Flags</span> page to activate the Share dropdowns.
+        </p>
+      )}
+
       <Card>
         {tickets.isLoading ? (
           <div className="flex justify-center py-10"><Spinner /></div>
@@ -84,6 +97,7 @@ export default function TicketsPage() {
                   <th className="py-2">Priority</th>
                   <th className="py-2">Assignee</th>
                   <th className="py-2">Status</th>
+                  <th className="py-2">Share</th>
                   <th className="py-2 text-right">Actions</th>
                 </tr>
               </thead>
@@ -107,6 +121,9 @@ export default function TicketsPage() {
                       >
                         {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
                       </Select>
+                    </td>
+                    <td className="py-2">
+                      <TicketShareControl orgId={orgId} ticketId={t.id} enabled={sharingEnabled} />
                     </td>
                     <td className="py-2 text-right">
                       <Button size="sm" variant="ghost" onClick={() => deleteTicket.mutate(t.id)}>

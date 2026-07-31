@@ -52,7 +52,7 @@ export default function AuditLogsPage() {
                   <tr key={log.id} className="border-t border-line align-top">
                     <td className="whitespace-nowrap py-2 text-muted">{formatDate(log.createdAt)}</td>
                     <td className="py-2 text-muted">{log.actor.email}</td>
-                    <td className="py-2"><Badge color="indigo">{log.action}</Badge></td>
+                    <td className="py-2"><Badge color="accent">{log.action}</Badge></td>
                     <td className="py-2">
                       <span className="text-fg">{log.entityType}</span>
                       <span className="ml-1 text-xs text-subtle">{log.entityId.slice(0, 8)}</span>
