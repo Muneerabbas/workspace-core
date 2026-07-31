@@ -28,7 +28,9 @@ function setRefreshCookie(res: Response, tokens: AuthTokens) {
   res.cookie(REFRESH_COOKIE, tokens.refreshToken, {
     httpOnly: true,
     secure: env.NODE_ENV === "production",
-    sameSite: "lax",
+    // Cross-site (frontend on a different origin than the API) needs None+Secure;
+    // Lax is kept for local same-origin dev where Secure isn't available.
+    sameSite: env.NODE_ENV === "production" ? "none" : "lax",
     domain: env.COOKIE_DOMAIN,
     expires: tokens.refreshTokenExpiresAt,
     path: "/",
@@ -39,7 +41,9 @@ function clearRefreshCookie(res: Response) {
   res.clearCookie(REFRESH_COOKIE, {
     httpOnly: true,
     secure: env.NODE_ENV === "production",
-    sameSite: "lax",
+    // Cross-site (frontend on a different origin than the API) needs None+Secure;
+    // Lax is kept for local same-origin dev where Secure isn't available.
+    sameSite: env.NODE_ENV === "production" ? "none" : "lax",
     domain: env.COOKIE_DOMAIN,
     path: "/",
   });
